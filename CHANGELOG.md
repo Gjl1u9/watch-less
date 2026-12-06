@@ -13,6 +13,8 @@ tag on `main` whose section here becomes the GitHub release.
 
 ### Fixed
 
+- Digests reach Heptabase again: the worker tags them with the `YouTube` tag's ID, as Heptabase CLI 1.119
+  requires, instead of failing every delivery after the note was created.
 - A digest saved to Heptabase shows the video as an embedded player again, in Heptabase's current
   `<hepta-video>` syntax, instead of a `{{youtube …}}` line.
 
