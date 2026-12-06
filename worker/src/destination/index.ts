@@ -12,6 +12,25 @@ export type * from "./destination.js";
 
 const execute = promisify(execFile);
 
+const TAG_NAME = "YouTube";
+
+/**
+ * Reads the ID of the tag named exactly `name` from `heptabase tag list` output, whose content has one line per tag
+ * such as `tag "YouTube" [<uuid>] 30 cards`. The CLI's name filter also matches longer names, so the match is exact.
+ */
+export function findTagId(stdout: string, name: string): string {
+  const listing: unknown = JSON.parse(stdout);
+  const content =
+    typeof listing === "object" && listing !== null && "content" in listing && typeof listing.content === "string"
+      ? listing.content
+      : "";
+  for (const line of content.split("\n")) {
+    const match = /^\s*tag "(.*)" \[([0-9a-f-]{36})\]/i.exec(line);
+    if (match?.[1] === name && match[2]) return match[2];
+  }
+  throw new Error(`Heptabase has no tag named ${name}`);
+}
+
 export function createDestination(): Destination {
   return {
     async deliver(digest) {
@@ -30,6 +49,8 @@ export function createDestination(): Destination {
         }
       }
       try {
+        // Looked up before the note exists, so a missing tag fails without leaving an untagged card behind.
+        const tagId = findTagId(await run(["tag", "list", "--name-filter", TAG_NAME]), TAG_NAME);
         const contentFile = join(folder, "digest.md");
         await writeFile(contentFile, toHeptabaseMarkdown(digest), { mode: 0o600 });
         const stdout = await run(["note", "create", "--content-file", contentFile]);
@@ -43,7 +64,7 @@ export function createDestination(): Destination {
         ) {
           throw new Error("Heptabase did not return a note id");
         }
-        await run(["tag", "add", "--card-id", note.id, "--tag-name", "YouTube"]);
+        await run(["tag", "add", "--tag-id", tagId, note.id]);
       } catch (cause) {
         throw new DigestFailure("Heptabase delivery failed", { cause });
       } finally {
